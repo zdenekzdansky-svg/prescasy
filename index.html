@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Přesčasy</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Přesčasy">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#eef0f3" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#12161c" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@500;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: jeden sloupec jako píchačka — bilance nahoře, zápis, výpis po dnech, záloha dole */
+:root{
+  --bg:#eef0f3; --surface:#ffffff; --ink:#1b2430; --muted:#5f6b7a; --line:#d6dbe2;
+  --accent:#1f5f8b; --accent-ink:#ffffff; --plus:#1d7a4f; --minus:#b4532a; --soft:#e3e9f0;
+  --display:"Familjen Grotesk",-apple-system,system-ui,sans-serif;
+  --body:"IBM Plex Sans",-apple-system,system-ui,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){:root{
+  --bg:#12161c; --surface:#1a2028; --ink:#e6eaf0; --muted:#94a0ae; --line:#2c3541;
+  --accent:#6fb0de; --accent-ink:#0d1620; --plus:#5cc794; --minus:#e78a5f; --soft:#222a35; color-scheme:dark}}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.45;-webkit-tap-highlight-color:transparent}
+.wrap{max-width:640px;margin:0 auto;
+  padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right));
+  padding-top:calc(env(safe-area-inset-top) + 16px);padding-bottom:calc(env(safe-area-inset-bottom) + 40px);
+  display:flex;flex-direction:column;gap:18px}
+h1{font-family:var(--display);font-weight:700;font-size:1.6rem;margin:0;letter-spacing:-.01em}
+h2{font-family:var(--display);font-size:1.1rem;margin:0}
+.top{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+.status{font-size:.78rem;color:var(--muted)}
+.num{font-family:var(--mono);font-variant-numeric:tabular-nums}
+
+.install{background:var(--surface);border:1px dashed var(--accent);border-radius:10px;padding:10px 12px;font-size:.85rem;display:flex;gap:10px;align-items:flex-start}
+.install p{margin:0;flex:1}
+.install button{border:0;background:transparent;color:var(--muted);font-size:1rem;cursor:pointer;padding:0 4px}
+
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--line);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.stat{background:var(--surface);padding:12px 10px 10px;min-width:0}
+.stat .lbl{font-size:.66rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stat .val{font-family:var(--mono);font-size:1.3rem;font-weight:500;margin-top:2px;white-space:nowrap}
+.stat.main .val{color:var(--accent)}
+.stat .sub{font-size:.7rem;color:var(--muted)}
+
+form{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:12px}
+.seg{display:grid;grid-template-columns:1fr 1fr;background:var(--soft);border-radius:8px;padding:3px;gap:3px}
+.seg button{border:0;background:transparent;color:var(--muted);font:600 .9rem var(--body);padding:9px;border-radius:6px;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.row{display:grid;grid-template-columns:1.3fr 1fr 1fr 1fr;gap:8px}
+@media (max-width:460px){.row{grid-template-columns:1fr 1fr}.row .f-date{grid-column:1/-1}}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:.72rem;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;min-width:0}
+/* 16px brání automatickému zoomu iPhonu při psaní */
+input{font:500 16px var(--mono);color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:9px 8px;width:100%;min-width:0;min-height:42px;-webkit-appearance:none;appearance:none}
+input[type=text]{font-family:var(--body);font-weight:400}
+input:focus,button:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.btn{border:0;border-radius:8px;padding:11px 16px;font:600 .92rem var(--body);cursor:pointer}
+.btn.primary{background:var(--accent);color:var(--accent-ink)}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.btn:disabled{opacity:.5;cursor:default}
+.hint{font-size:.78rem;color:var(--muted)}
+.err{font-size:.85rem;color:var(--minus)}
+.ok{font-size:.85rem;color:var(--plus)}
+
+.bar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+select{font:500 16px var(--body);color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:7px;padding:7px 8px}
+.list{display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.item{display:grid;grid-template-columns:4.4rem 1fr auto;gap:10px;align-items:center;padding:11px 12px;border-top:1px solid var(--line)}
+.item:first-child{border-top:0}
+.d{font-family:var(--mono);font-size:.82rem;line-height:1.2}
+.d b{display:block;font-size:1rem;font-weight:500;white-space:nowrap}
+.d span{color:var(--muted);font-size:.7rem;text-transform:uppercase}
+.mid{min-width:0}
+.mid .t{font-family:var(--mono);font-size:.82rem;color:var(--muted)}
+.mid .n{overflow-wrap:anywhere}
+.right{display:flex;align-items:center;gap:4px}
+.h{font-family:var(--mono);font-weight:500;white-space:nowrap;margin-right:2px}
+.h.plus{color:var(--plus)} .h.minus{color:var(--minus)}
+.chip{font-size:.66rem;text-transform:uppercase;letter-spacing:.06em;padding:2px 6px;border-radius:4px;background:var(--soft);color:var(--minus);margin-left:6px}
+.ic{border:0;background:transparent;color:var(--muted);cursor:pointer;padding:8px 6px;border-radius:6px;font-size:.82rem}
+.ic.del{color:var(--minus);font-weight:600}
+.empty{padding:28px 16px;text-align:center;color:var(--muted)}
+.empty b{display:block;color:var(--ink);font-family:var(--display);font-size:1.05rem;margin-bottom:4px}
+.foot{font-size:.8rem;color:var(--muted)}
+
+.backup{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:10px}
+.backup p{margin:0;font-size:.85rem;color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <h1>Moje přesčasy</h1>
+    <span class="status" id="status">Načítám…</span>
+  </div>
+
+  <div class="install" id="install" hidden>
+    <p>Přidej si aplikaci na plochu: dole klepni na <b>Sdílet</b> a vyber <b>Přidat na plochu</b>. Pak ji otevírej z ikonky.</p>
+    <button type="button" id="installX" aria-label="Skrýt">✕</button>
+  </div>
+
+  <div class="stats">
+    <div class="stat main"><div class="lbl">Bilance</div><div class="val" id="sBal">0:00</div><div class="sub">přesčasy − volno</div></div>
+    <div class="stat"><div class="lbl" id="sMonLbl">Tento měsíc</div><div class="val" id="sMon">0:00</div><div class="sub">přesčasů</div></div>
+    <div class="stat"><div class="lbl">Čerpáno</div><div class="val" id="sComp">0:00</div><div class="sub">náhradní volno</div></div>
+  </div>
+
+  <form id="form" autocomplete="off">
+    <div class="seg" role="group" aria-label="Typ záznamu">
+      <button type="button" id="kOver" aria-pressed="true">Přesčas</button>
+      <button type="button" id="kComp" aria-pressed="false">Čerpání volna</button>
+    </div>
+    <div class="row">
+      <label class="f f-date">Datum<input type="date" id="fDate" required></label>
+      <label class="f">Od<input type="time" id="fFrom"></label>
+      <label class="f">Do<input type="time" id="fTo"></label>
+      <label class="f">Hodiny<input type="text" inputmode="decimal" id="fDur" placeholder="1:30"></label>
+    </div>
+    <label class="f">Poznámka<input type="text" id="fNote" maxlength="200" placeholder="např. uzávěrka, servis u klienta"></label>
+    <div class="actions">
+      <button class="btn primary" type="submit" id="bSave">Zapsat</button>
+      <button class="btn ghost" type="button" id="bCancel" hidden>Zrušit úpravu</button>
+      <span class="hint">Vyplň Od–Do, nebo rovnou hodiny (1:30 nebo 1,5).</span>
+    </div>
+    <div class="err" id="err" hidden></div>
+  </form>
+
+  <section style="display:flex;flex-direction:column;gap:10px">
+    <div class="bar">
+      <h2>Záznamy</h2>
+      <select id="fMonth" aria-label="Měsíc"></select>
+    </div>
+    <div class="list" id="list">
+      <div class="empty"><b>Zatím žádné přesčasy</b>Zapiš první záznam ve formuláři nahoře.</div>
+    </div>
+    <div class="foot" id="sumLine"></div>
+  </section>
+
+  <section class="backup">
+    <h2>Záloha</h2>
+    <p id="backupInfo">Data jsou uložená jen v tomto telefonu. Občas si ulož zálohu, třeba do Souborů nebo na iCloud.</p>
+    <div class="actions">
+      <button class="btn ghost" type="button" id="bExport">Uložit zálohu (CSV)</button>
+      <button class="btn ghost" type="button" id="bImport">Obnovit ze zálohy</button>
+      <input type="file" id="fileIn" accept=".csv,text/csv,text/plain" hidden>
+    </div>
+    <div id="bMsg" hidden></div>
+  </section>
+</div>
+
+<script>
+(function(){
+const $=id=>document.getElementById(id);
+const MONTHS=["leden","únor","březen","duben","květen","červen","červenec","srpen","září","říjen","listopad","prosinec"];
+const DAYS=["ne","po","út","st","čt","pá","so"];
+const LS="prescasy.v1", LS_BK="prescasy.lastBackup", LS_HIDE="prescasy.hideInstall";
+let entries=[], kind="over", editing=null, monthSel=null, confirmId=null, canSave=true;
+
+function pad(n){return String(n).padStart(2,"0")}
+function today(){const d=new Date();return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())}
+function fmt(min){const s=min<0?"−":"";min=Math.abs(Math.round(min));return s+Math.floor(min/60)+":"+pad(min%60)}
+function toMin(t){if(!t)return null;const p=t.split(":").map(Number);return p[0]*60+p[1]}
+function parseDur(s){
+  s=(s||"").trim().replace(",",".");if(!s)return null;
+  let m=s.match(/^(\d{1,2}):(\d{1,2})$/);if(m)return +m[1]*60+ +m[2];
+  if(/^\d+(\.\d+)?$/.test(s))return Math.round(parseFloat(s)*60);
+  return NaN;
+}
+function rangeMin(){const a=toMin($("fFrom").value),b=toMin($("fTo").value);if(a==null||b==null)return null;let d=b-a;if(d<=0)d+=1440;return d}
+function monthKey(date){return date.slice(0,7)}
+function monthName(k){const p=k.split("-");return MONTHS[+p[1]-1]+" "+p[0]}
+function zaz(n){return n+" "+(n===1?"záznam":n>=2&&n<=4?"záznamy":"záznamů")}
+function newId(){return "e"+Date.now().toString(36)+Math.random().toString(36).slice(2,7)}
+function sortE(){entries.sort((a,b)=>b.date.localeCompare(a.date)||(b.from||"").localeCompare(a.from||"")||(b.createdAt||0)-(a.createdAt||0))}
+function lsGet(k){try{return localStorage.getItem(k)}catch(_){return null}}
+function lsSet(k,v){try{localStorage.setItem(k,v);return true}catch(_){return false}}
+
+function persist(){
+  sortE();
+  canSave=lsSet(LS,JSON.stringify(entries));
+  $("status").textContent=canSave?"Uloženo v telefonu":"Ukládání nefunguje (soukromé okno?)";
+  render();
+}
+
+/* ---------- formulář ---------- */
+function setKind(k){kind=k;$("kOver").setAttribute("aria-pressed",k==="over");$("kComp").setAttribute("aria-pressed",k==="comp")}
+$("kOver").onclick=()=>setKind("over");$("kComp").onclick=()=>setKind("comp");
+function syncDur(){const r=rangeMin();if(r!=null)$("fDur").value=fmt(r)}
+$("fFrom").addEventListener("change",syncDur);$("fTo").addEventListener("change",syncDur);
+function showErr(msg){$("err").textContent=msg||"";$("err").hidden=!msg}
+function resetForm(){editing=null;$("fFrom").value="";$("fTo").value="";$("fDur").value="";$("fNote").value="";$("bSave").textContent="Zapsat";$("bCancel").hidden=true;showErr("")}
+$("bCancel").onclick=resetForm;
+
+$("form").addEventListener("submit",e=>{
+  e.preventDefault();showErr("");
+  const date=$("fDate").value;if(!date)return showErr("Vyber datum.");
+  let minutes=parseDur($("fDur").value);
+  if(minutes==null)minutes=rangeMin();
+  if(minutes==null)return showErr("Zadej čas Od–Do, nebo počet hodin.");
+  if(isNaN(minutes)||minutes<=0||minutes>1440)return showErr("Hodiny zadej jako 1:30 nebo 1,5 (max. 24 h).");
+  const data={date,from:$("fFrom").value||"",to:$("fTo").value||"",minutes,kind,note:$("fNote").value.trim(),updatedAt:Date.now()};
+  if(editing){const i=entries.findIndex(x=>x.id===editing);if(i>=0)entries[i]=Object.assign({},entries[i],data)}
+  else entries.push(Object.assign({id:newId(),createdAt:Date.now()},data));
+  monthSel=monthKey(date);resetForm();persist();
+});
+
+function startEdit(id){
+  const x=entries.find(e=>e.id===id);if(!x)return;
+  editing=id;setKind(x.kind||"over");$("fDate").value=x.date;$("fFrom").value=x.from||"";$("fTo").value=x.to||"";
+  $("fDur").value=fmt(x.minutes);$("fNote").value=x.note||"";$("bSave").textContent="Uložit změny";$("bCancel").hidden=false;
+  $("form").scrollIntoView({behavior:"smooth",block:"start"});
+}
+
+/* ---------- výpis ---------- */
+function render(){
+  const cur=monthKey(today());
+  let bal=0,comp=0;entries.forEach(e=>{if(e.kind==="comp"){bal-=e.minutes;comp+=e.minutes}else bal+=e.minutes});
+  $("sBal").textContent=fmt(bal);$("sComp").textContent=fmt(comp);
+  const months=[...new Set([cur,...entries.map(e=>monthKey(e.date))])].sort().reverse();
+  if(!monthSel||(monthSel!=="all"&&!months.includes(monthSel)))monthSel=cur;
+  const sel=$("fMonth");sel.innerHTML="";
+  months.forEach(k=>{const o=document.createElement("option");o.value=k;o.textContent=monthName(k);sel.appendChild(o)});
+  const oa=document.createElement("option");oa.value="all";oa.textContent="Všechny měsíce";sel.appendChild(oa);
+  sel.value=monthSel;
+  const shown=entries.filter(e=>monthSel==="all"||monthKey(e.date)===monthSel);
+  const ov=shown.filter(e=>e.kind!=="comp").reduce((a,e)=>a+e.minutes,0);
+  const cp=shown.filter(e=>e.kind==="comp").reduce((a,e)=>a+e.minutes,0);
+  const mk=monthSel==="all"?cur:monthSel;
+  const mOver=entries.filter(e=>e.kind!=="comp"&&monthKey(e.date)===mk).reduce((a,e)=>a+e.minutes,0);
+  $("sMonLbl").textContent=mk===cur?"Tento měsíc":monthName(mk);$("sMon").textContent=fmt(mOver);
+  $("sumLine").textContent=shown.length?(zaz(shown.length)+" · přesčasy "+fmt(ov)+(cp?" · čerpáno "+fmt(cp):"")):"";
+  const lb=lsGet(LS_BK);
+  $("backupInfo").textContent="Data jsou uložená jen v tomto telefonu. "+(lb?"Poslední záloha: "+new Date(+lb).toLocaleDateString("cs-CZ")+".":"Zatím žádná záloha. Ulož si ji občas do Souborů nebo na iCloud.");
+  const list=$("list");list.innerHTML="";
+  if(!shown.length){list.innerHTML='<div class="empty"><b>'+(entries.length?"V tomto měsíci nic":"Zatím žádné přesčasy")+'</b>Zapiš záznam ve formuláři nahoře.</div>';return}
+  shown.forEach(e=>{
+    const d=new Date(e.date+"T12:00:00");
+    const it=document.createElement("div");it.className="item";
+    const dd=document.createElement("div");dd.className="d";
+    dd.innerHTML='<b>'+d.getDate()+'. '+(d.getMonth()+1)+'.</b><span>'+DAYS[d.getDay()]+'</span>';
+    const mid=document.createElement("div");mid.className="mid";
+    const t=document.createElement("div");t.className="t";t.textContent=e.from&&e.to?e.from+"–"+e.to:"bez času";
+    if(e.kind==="comp"){const c=document.createElement("span");c.className="chip";c.textContent="volno";t.appendChild(c)}
+    const n=document.createElement("div");n.className="n";n.textContent=e.note||"";
+    mid.append(t,n);
+    const r=document.createElement("div");r.className="right";
+    const h=document.createElement("span");h.className="h num "+(e.kind==="comp"?"minus":"plus");h.textContent=(e.kind==="comp"?"−":"+")+fmt(e.minutes);
+    r.appendChild(h);
+    if(confirmId===e.id){
+      const y=document.createElement("button");y.className="ic del";y.type="button";y.textContent="Smazat";
+      y.onclick=()=>{confirmId=null;entries=entries.filter(x=>x.id!==e.id);if(editing===e.id)resetForm();persist()};
+      const no=document.createElement("button");no.className="ic";no.type="button";no.textContent="Ne";no.onclick=()=>{confirmId=null;render()};
+      r.append(y,no);
+    }else{
+      const ed=document.createElement("button");ed.className="ic";ed.type="button";ed.textContent="Upravit";ed.onclick=()=>startEdit(e.id);
+      const x=document.createElement("button");x.className="ic";x.type="button";x.textContent="✕";x.setAttribute("aria-label","Smazat záznam");x.onclick=()=>{confirmId=e.id;render()};
+      r.append(ed,x);
+    }
+    it.append(dd,mid,r);list.appendChild(it);
+  });
+}
+$("fMonth").onchange=e=>{monthSel=e.target.value;render()};
+
+/* ---------- záloha: CSV ve stejném formátu jako verze na claude.ai ---------- */
+function bmsg(text,ok){const m=$("bMsg");m.className=ok?"ok":"err";m.textContent=text;m.hidden=!text}
+function toCsv(list){
+  const q=s=>'"'+String(s||"").replace(/"/g,'""')+'"';
+  const rows=[["Datum","Typ","Od","Do","Hodiny","Minuty","Poznámka"].join(";")]
+    .concat(list.slice().sort((a,b)=>a.date.localeCompare(b.date)||(a.from||"").localeCompare(b.from||"")).map(e=>[e.date,e.kind==="comp"?"čerpání":"přesčas",e.from,e.to,fmt(e.minutes),e.minutes,q(e.note)].join(";")));
+  return "﻿"+rows.join("\r\n");
+}
+$("bExport").onclick=async()=>{
+  bmsg("");
+  if(!entries.length)return bmsg("Zatím není co zálohovat.");
+  const name="prescasy-zaloha-"+today()+".csv";
+  const file=new File([toCsv(entries)],name,{type:"text/csv"});
+  try{
+    if(navigator.canShare&&navigator.canShare({files:[file]})){
+      await navigator.share({files:[file],title:"Záloha přesčasů"});
+    }else{
+      const a=document.createElement("a");a.href=URL.createObjectURL(file);a.download=name;document.body.appendChild(a);a.click();
+      setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000);
+    }
+    lsSet(LS_BK,String(Date.now()));render();
+    bmsg("Záloha připravena. Ulož ji do Souborů nebo pošli sám sobě.",true);
+  }catch(err){
+    if(err&&err.name==="AbortError")return;
+    bmsg("Zálohu se nepodařilo vytvořit.");
+  }
+};
+function parseCsv(text){
+  text=text.replace(/^﻿/,"");
+  const rows=[];let row=[],f="",q=false;
+  const delim=(text.split(/\r?\n/)[0].match(/;/g)||[]).length>=(text.split(/\r?\n/)[0].match(/,/g)||[]).length?";":",";
+  for(let i=0;i<text.length;i++){
+    const c=text[i];
+    if(q){if(c==='"'){if(text[i+1]==='"'){f+='"';i++}else q=false}else f+=c}
+    else if(c==='"')q=true;
+    else if(c===delim){row.push(f);f=""}
+    else if(c==="\n"||c==="\r"){if(c==="\r"&&text[i+1]==="\n")i++;row.push(f);rows.push(row);row=[];f=""}
+    else f+=c;
+  }
+  if(f||row.length){row.push(f);rows.push(row)}
+  return rows.filter(r=>r.some(x=>x.trim()));
+}
+function sig(e){return [e.date,e.kind,e.from,e.to,e.minutes,e.note].join("|")}
+$("bImport").onclick=()=>{bmsg("");$("fileIn").value="";$("fileIn").click()};
+$("fileIn").onchange=async ev=>{
+  const file=ev.target.files&&ev.target.files[0];if(!file)return;
+  try{
+    const rows=parseCsv(await file.text());
+    if(rows.length&&/datum/i.test(rows[0][0]))rows.shift();
+    const have=new Set(entries.map(sig));let added=0,bad=0;
+    rows.forEach(r=>{
+      const date=(r[0]||"").trim();
+      if(!/^\d{4}-\d{2}-\d{2}$/.test(date)){bad++;return}
+      let minutes=parseInt(r[5],10);if(!(minutes>0))minutes=parseDur(r[4]);
+      if(!(minutes>0)){bad++;return}
+      const e={date,kind:/^č|^cerp|^comp/i.test((r[1]||"").trim())?"comp":"over",from:(r[2]||"").trim(),to:(r[3]||"").trim(),minutes,note:(r[6]||"").trim()};
+      if(have.has(sig(e)))return;
+      have.add(sig(e));entries.push(Object.assign({id:newId(),createdAt:Date.now(),updatedAt:Date.now()},e));added++;
+    });
+    monthSel="all";persist();
+    bmsg(added?("Načteno: "+zaz(added)+(bad?", "+bad+" řádků se nepodařilo přečíst":"")+". Duplicity jsem přeskočil."):(bad?"V souboru jsem nenašel žádné čitelné záznamy.":"Všechny záznamy z této zálohy už v aplikaci jsou."),added>0);
+  }catch(_){bmsg("Soubor se nepodařilo přečíst. Vyber zálohu ve formátu CSV.")}
+};
+
+/* ---------- výzva k přidání na plochu (jen iPhone v Safari) ---------- */
+const isIOS=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+const standalone=navigator.standalone===true||(window.matchMedia&&matchMedia("(display-mode: standalone)").matches);
+if(isIOS&&!standalone&&!lsGet(LS_HIDE))$("install").hidden=false;
+$("installX").onclick=()=>{$("install").hidden=true;lsSet(LS_HIDE,"1")};
+
+/* ---------- start ---------- */
+try{entries=JSON.parse(lsGet(LS)||"[]");if(!Array.isArray(entries))entries=[]}catch(_){entries=[]}
+sortE();
+$("fDate").value=today();
+canSave=lsSet(LS+".test","1");
+$("status").textContent=canSave?"Uloženo v telefonu":"Ukládání nefunguje (soukromé okno?)";
+render();
+if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
+if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(()=>{});
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&!editing&&$("fDate").value<today()&&!$("fDur").value)$("fDate").value=today()});
+})();
+</script>
+</body>
+</html>
